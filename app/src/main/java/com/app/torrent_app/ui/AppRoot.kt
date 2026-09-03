@@ -33,6 +33,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
+import com.app.torrent_app.ui.detail.DetailScreen
 import com.app.torrent_app.ui.discover.DiscoverScreen
 import com.app.torrent_app.ui.settings.SettingsScreen
 
@@ -52,7 +55,7 @@ fun AppRoot() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Torrent Remote") },
+                title = { Text("srbija pobeđuje") },
                 actions = {
                     IconButton(onClick = { nav.navigate("settings") }) {
                         Icon(Icons.Filled.Settings, contentDescription = "Settings")
@@ -86,11 +89,28 @@ fun AppRoot() {
             startDestination = Tab.Discover.route,
             modifier = Modifier.padding(padding),
         ) {
-            composable(Tab.Discover.route) { DiscoverScreen() }
+            composable(Tab.Discover.route) {
+                DiscoverScreen(onOpenDetail = { item ->
+                    nav.navigate("detail/${item.media_type ?: "movie"}/${item.id}")
+                })
+            }
             composable(Tab.Watchlist.route) { Placeholder("Watchlist", "Your Letterboxd watchlist — later phase") }
             composable(Tab.Library.route) { Placeholder("Library", "Movies & shows on your server — later phase") }
             composable(Tab.Downloads.route) { Placeholder("Downloads", "Active & recent downloads — later phase") }
             composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
+            composable(
+                route = "detail/{mediaType}/{id}",
+                arguments = listOf(
+                    navArgument("mediaType") { type = NavType.StringType },
+                    navArgument("id") { type = NavType.IntType },
+                ),
+            ) { entry ->
+                DetailScreen(
+                    mediaType = entry.arguments?.getString("mediaType") ?: "movie",
+                    id = entry.arguments?.getInt("id") ?: 0,
+                    onBack = { nav.popBackStack() },
+                )
+            }
         }
     }
 }
