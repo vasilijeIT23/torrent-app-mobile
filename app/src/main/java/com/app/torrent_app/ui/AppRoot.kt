@@ -33,6 +33,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.app.torrent_app.ui.discover.DiscoverScreen
 import com.app.torrent_app.ui.settings.SettingsScreen
 
 private sealed class Tab(val route: String, val label: String, val icon: ImageVector) {
@@ -85,7 +86,7 @@ fun AppRoot() {
             startDestination = Tab.Discover.route,
             modifier = Modifier.padding(padding),
         ) {
-            composable(Tab.Discover.route) { Placeholder("Discover", "Search movies & shows — coming next") }
+            composable(Tab.Discover.route) { DiscoverScreen() }
             composable(Tab.Watchlist.route) { Placeholder("Watchlist", "Your Letterboxd watchlist — later phase") }
             composable(Tab.Library.route) { Placeholder("Library", "Movies & shows on your server — later phase") }
             composable(Tab.Downloads.route) { Placeholder("Downloads", "Active & recent downloads — later phase") }
