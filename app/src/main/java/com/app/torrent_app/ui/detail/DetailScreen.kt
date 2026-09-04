@@ -1,6 +1,5 @@
 package com.app.torrent_app.ui.detail
 
-import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,7 +48,7 @@ import com.app.torrent_app.data.TvDetail
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(mediaType: String, id: Int, onBack: () -> Unit) {
+fun DetailScreen(mediaType: String, id: Int, onBack: () -> Unit, onDownloadMovie: (MovieDetail) -> Unit = {}) {
     val context = LocalContext.current
     val repo = remember { DiscoverRepository(SettingsStore(context.applicationContext)) }
 
@@ -92,7 +91,7 @@ fun DetailScreen(mediaType: String, id: Int, onBack: () -> Unit) {
                 error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Error: $error", color = MaterialTheme.colorScheme.error)
                 }
-                movie != null -> MovieContent(movie!!)
+                movie != null -> MovieContent(movie!!, onDownloadMovie)
                 tv != null -> TvContent(tv!!)
             }
         }
@@ -100,8 +99,7 @@ fun DetailScreen(mediaType: String, id: Int, onBack: () -> Unit) {
 }
 
 @Composable
-private fun MovieContent(m: MovieDetail) {
-    val context = LocalContext.current
+private fun MovieContent(m: MovieDetail, onDownload: (MovieDetail) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Backdrop(m.backdrop ?: m.poster)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -115,9 +113,7 @@ private fun MovieContent(m: MovieDetail) {
                 Text(m.genres!!.joinToString("  ·  "), style = MaterialTheme.typography.labelMedium)
             }
             m.director?.let { Text("Director: $it", style = MaterialTheme.typography.bodyMedium) }
-            Button(onClick = {
-                Toast.makeText(context, "Torrent selection comes in the next phase", Toast.LENGTH_SHORT).show()
-            }) { Text("Download") }
+            Button(onClick = { onDownload(m) }) { Text("Download") }
             m.tagline?.takeIf { it.isNotBlank() }?.let {
                 Text("\u201C$it\u201D", style = MaterialTheme.typography.bodyMedium)
             }

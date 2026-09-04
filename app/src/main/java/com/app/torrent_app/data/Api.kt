@@ -4,7 +4,9 @@ import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -77,6 +79,59 @@ data class SeasonDetail(
     val episodes: List<Episode>?,
 )
 
+
+data class TorrentResult(
+    val title: String?,
+    val size: Long?,
+    val seeders: Int?,
+    val leechers: Int?,
+    val indexer: String?,
+    val magnetUrl: String?,
+    val downloadUrl: String?,
+    val infoUrl: String?,
+    val hasSubs: Boolean?,
+)
+
+data class TorrentSearchResponse(val query: String?, val results: List<TorrentResult>?)
+
+data class InspectRequest(
+    val magnetUrl: String?,
+    val downloadUrl: String?,
+    val type: String?,
+    val title: String?,
+    val year: String?,
+    val season: Int?,
+    val episode: Int?,
+)
+
+data class TorrentFile(val id: Int, val name: String?, val size: Long?)
+
+data class InspectResponse(val hash: String?, val ready: Boolean, val files: List<TorrentFile>?)
+
+data class CommitRequest(val hash: String, val selected: List<Int>)
+
+data class CommitResponse(val status: String?, val hash: String?, val downloading: Int?, val skipped: Int?)
+
+
+data class LibraryItem(
+    val folder: String?,
+    val path: String?,
+    val title: String?,
+    val year: String?,
+    val poster: String?,
+    val tmdb_id: Int?,
+)
+
+data class PresentEpisode(val season: Int?, val episode: Int?)
+
+data class DeleteRequest(val path: String)
+
+data class DeleteResponse(val status: String?, val path: String?)
+
+data class LibraryStatus(val scanning: Boolean?, val updated: Double?)
+
+data class RefreshResponse(val started: Boolean?, val scanning: Boolean?, val updated: Double?)
+
 // ---- Retrofit interface (discover endpoints for now) ----
 interface BackendApi {
     @GET("discover/search")
@@ -90,7 +145,43 @@ interface BackendApi {
 
     @GET("discover/tv/{id}/season/{n}")
     suspend fun season(@Path("id") id: Int, @Path("n") n: Int): SeasonDetail
+
+    @GET("torrents/search")
+    suspend fun torrentsSearch(
+        @Query("title") title: String,
+        @Query("year") year: String?,
+        @Query("type") type: String,
+        @Query("season") season: Int?,
+        @Query("episode") episode: Int?,
+    ): TorrentSearchResponse
+
+    @POST("torrents/inspect")
+    suspend fun inspect(@Body body: InspectRequest): InspectResponse
+
+
+    @GET("library/movies")
+    suspend fun libraryMovies(): List<LibraryItem>
+
+    @GET("library/shows")
+    suspend fun libraryShows(): List<LibraryItem>
+
+    @GET("library/show/episodes")
+    suspend fun libraryShowEpisodes(@Query("folder") folder: String): List<PresentEpisode>
+
+    @POST("library/delete")
+    suspend fun libraryDelete(@Body body: DeleteRequest): DeleteResponse
+
+    @POST("library/refresh")
+    suspend fun libraryRefresh(): RefreshResponse
+
+    @GET("library/status")
+    suspend fun libraryStatus(): LibraryStatus
+
+    @POST("torrents/commit")
+    suspend fun commit(@Body body: CommitRequest): CommitResponse
 }
+
+
 
 // ---- Builds a client for a given base URL + optional auth token ----
 object ApiProvider {

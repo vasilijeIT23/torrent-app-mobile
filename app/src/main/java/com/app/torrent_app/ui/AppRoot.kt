@@ -36,6 +36,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.app.torrent_app.ui.detail.DetailScreen
+import com.app.torrent_app.ui.library.LibraryScreen
+import com.app.torrent_app.ui.library.LibraryMovieDetail
+import com.app.torrent_app.ui.torrents.TorrentListScreen
 import com.app.torrent_app.ui.discover.DiscoverScreen
 import com.app.torrent_app.ui.settings.SettingsScreen
 
@@ -55,7 +58,7 @@ fun AppRoot() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("srbija pobeđuje") },
+                title = { Text("Torrent Remote") },
                 actions = {
                     IconButton(onClick = { nav.navigate("settings") }) {
                         Icon(Icons.Filled.Settings, contentDescription = "Settings")
@@ -95,7 +98,11 @@ fun AppRoot() {
                 })
             }
             composable(Tab.Watchlist.route) { Placeholder("Watchlist", "Your Letterboxd watchlist — later phase") }
-            composable(Tab.Library.route) { Placeholder("Library", "Movies & shows on your server — later phase") }
+            composable(Tab.Library.route) {
+                LibraryScreen(onOpenMovie = { item ->
+                    nav.navigate("libmovie/${android.net.Uri.encode(item.folder ?: "")}/${item.tmdb_id ?: -1}")
+                })
+            }
             composable(Tab.Downloads.route) { Placeholder("Downloads", "Active & recent downloads — later phase") }
             composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
             composable(
@@ -109,6 +116,39 @@ fun AppRoot() {
                     mediaType = entry.arguments?.getString("mediaType") ?: "movie",
                     id = entry.arguments?.getInt("id") ?: 0,
                     onBack = { nav.popBackStack() },
+                    onDownloadMovie = { m ->
+                        nav.navigate("torrents/movie/${android.net.Uri.encode(m.title ?: "")}/${m.year ?: "none"}")
+                    },
+                )
+            }
+            composable(
+                route = "torrents/{type}/{title}/{year}",
+                arguments = listOf(
+                    navArgument("type") { type = NavType.StringType },
+                    navArgument("title") { type = NavType.StringType },
+                    navArgument("year") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                TorrentListScreen(
+                    type = entry.arguments?.getString("type") ?: "movie",
+                    title = entry.arguments?.getString("title") ?: "",
+                    year = entry.arguments?.getString("year")?.takeIf { it != "none" },
+                    onBack = { nav.popBackStack() },
+                    onStarted = { nav.popBackStack() },
+                )
+            }
+            composable(
+                route = "libmovie/{folder}/{tmdbId}",
+                arguments = listOf(
+                    navArgument("folder") { type = NavType.StringType },
+                    navArgument("tmdbId") { type = NavType.IntType },
+                ),
+            ) { entry ->
+                LibraryMovieDetail(
+                    folder = entry.arguments?.getString("folder") ?: "",
+                    tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
+                    onBack = { nav.popBackStack() },
+                    onDeleted = { nav.popBackStack() },
                 )
             }
         }
