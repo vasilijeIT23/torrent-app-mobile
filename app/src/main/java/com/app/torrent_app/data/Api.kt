@@ -132,6 +132,30 @@ data class LibraryStatus(val scanning: Boolean?, val updated: Double?)
 
 data class RefreshResponse(val started: Boolean?, val scanning: Boolean?, val updated: Double?)
 
+
+data class SubtitleResult(
+    val file_id: Long?,
+    val language: String?,
+    val release: String?,
+    val title: String?,
+    val year: Int?,
+    val downloads: Int?,
+    val from_hash: Boolean?,
+)
+
+data class ExistingSubs(val languages: List<String>?, val sidecar: List<String>?, val embedded: List<String>?)
+
+data class MovieVideo(val path: String?)
+
+data class SubtitleDownloadRequest(
+    val file_id: Long,
+    val lang: String?,
+    val video_path: String?,
+    val target_dir: String?,
+)
+
+data class SubtitleDownloadResponse(val status: String?, val path: String?, val remaining: Int?)
+
 // ---- Retrofit interface (discover endpoints for now) ----
 interface BackendApi {
     @GET("discover/search")
@@ -170,6 +194,24 @@ interface BackendApi {
 
     @POST("library/delete")
     suspend fun libraryDelete(@Body body: DeleteRequest): DeleteResponse
+
+    @GET("library/movie/video")
+    suspend fun libraryMovieVideo(@Query("folder") folder: String): MovieVideo
+
+    @GET("subtitles/search")
+    suspend fun subtitlesSearch(
+        @Query("q") q: String?,
+        @Query("lang") lang: String?,
+        @Query("video_path") videoPath: String?,
+        @Query("season") season: Int?,
+        @Query("episode") episode: Int?,
+    ): List<SubtitleResult>
+
+    @GET("subtitles/existing")
+    suspend fun subtitlesExisting(@Query("video_path") videoPath: String): ExistingSubs
+
+    @POST("subtitles/download")
+    suspend fun subtitlesDownload(@Body body: SubtitleDownloadRequest): SubtitleDownloadResponse
 
     @POST("library/refresh")
     suspend fun libraryRefresh(): RefreshResponse

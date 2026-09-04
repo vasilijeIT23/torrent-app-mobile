@@ -38,6 +38,7 @@ import androidx.navigation.navArgument
 import com.app.torrent_app.ui.detail.DetailScreen
 import com.app.torrent_app.ui.library.LibraryScreen
 import com.app.torrent_app.ui.library.LibraryMovieDetail
+import com.app.torrent_app.ui.subtitles.SubtitleSearchScreen
 import com.app.torrent_app.ui.torrents.TorrentListScreen
 import com.app.torrent_app.ui.discover.DiscoverScreen
 import com.app.torrent_app.ui.settings.SettingsScreen
@@ -144,11 +145,22 @@ fun AppRoot() {
                     navArgument("tmdbId") { type = NavType.IntType },
                 ),
             ) { entry ->
+                val f = entry.arguments?.getString("folder") ?: ""
                 LibraryMovieDetail(
-                    folder = entry.arguments?.getString("folder") ?: "",
+                    folder = f,
                     tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
                     onBack = { nav.popBackStack() },
                     onDeleted = { nav.popBackStack() },
+                    onAddSubtitle = { nav.navigate("subtitles/${android.net.Uri.encode(f)}") },
+                )
+            }
+            composable(
+                route = "subtitles/{folder}",
+                arguments = listOf(navArgument("folder") { type = NavType.StringType }),
+            ) { entry ->
+                SubtitleSearchScreen(
+                    folder = entry.arguments?.getString("folder") ?: "",
+                    onBack = { nav.popBackStack() },
                 )
             }
         }

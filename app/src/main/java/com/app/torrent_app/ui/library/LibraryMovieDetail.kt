@@ -1,11 +1,14 @@
 package com.app.torrent_app.ui.library
 
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -20,6 +23,7 @@ import com.app.torrent_app.data.DiscoverRepository
 import com.app.torrent_app.data.LibraryRepository
 import com.app.torrent_app.data.MovieDetail
 import com.app.torrent_app.data.SettingsStore
+import com.app.torrent_app.data.SubtitleRepository
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -29,20 +33,39 @@ fun LibraryMovieDetail(
     tmdbId: Int,
     onBack: () -> Unit,
     onDeleted: () -> Unit,
+    onAddSubtitle: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val libRepo = remember { LibraryRepository(SettingsStore(context.applicationContext)) }
     val discoverRepo = remember { DiscoverRepository(SettingsStore(context.applicationContext)) }
+    val subRepo = remember { SubtitleRepository(SettingsStore(context.applicationContext)) }
     val scope = rememberCoroutineScope()
 
     val (parsedTitle, parsedYear) = remember(folder) { parseFolder(folder) }
     var detail by remember { mutableStateOf<MovieDetail?>(null) }
+    var subs by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+    var subsExpanded by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
 
     LaunchedEffect(tmdbId) {
         if (tmdbId > 0) {
             try { detail = discoverRepo.movie(tmdbId) } catch (_: Exception) {}
+        }
+    }
+
+    LaunchedEffect(folder) {
+        try {
+            val vp = subRepo.movieVideo(folder)
+            subs = if (vp != null) {
+                val ex = subRepo.existing(vp)
+                (ex.embedded ?: emptyList()).map { it.uppercase() to "Built-in" } +
+                        (ex.sidecar ?: emptyList()).map { it.uppercase() to "Downloaded" }
+            } else {
+                emptyList()
+            }
+        } catch (_: Exception) {
+            subs = emptyList()
         }
     }
 
@@ -69,11 +92,39 @@ fun LibraryMovieDetail(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(title, style = MaterialTheme.typography.headlineSmall)
                 year?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                subs?.let { list ->
+                    Column {
+                        Row(
+                            Modifier.clickable { subsExpanded = !subsExpanded }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Subtitles (${list.size})", style = MaterialTheme.typography.titleSmall)
+                            Icon(
+                                if (subsExpanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                            )
+                        }
+                        if (subsExpanded) {
+                            if (list.isEmpty()) {
+                                Text("None", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else {
+                                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                                    Text("Language", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("Source", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                list.forEach { (lang, src) ->
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                                        Text(lang, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                        Text(src, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = {
-                        Toast.makeText(context, "Subtitle search comes next", Toast.LENGTH_SHORT).show()
-                    }) { Text("Add subtitle") }
+                    Button(onClick = onAddSubtitle) { Text("Add subtitle") }
                     OutlinedButton(
                         onClick = { confirmDelete = true },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
