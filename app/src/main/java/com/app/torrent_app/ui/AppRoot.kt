@@ -38,6 +38,7 @@ import androidx.navigation.navArgument
 import com.app.torrent_app.ui.detail.DetailScreen
 import com.app.torrent_app.ui.library.LibraryScreen
 import com.app.torrent_app.ui.library.LibraryMovieDetail
+import com.app.torrent_app.ui.library.FixMatchScreen
 import com.app.torrent_app.ui.subtitles.SubtitleSearchScreen
 import com.app.torrent_app.ui.torrents.TorrentListScreen
 import com.app.torrent_app.ui.discover.DiscoverScreen
@@ -151,16 +152,31 @@ fun AppRoot() {
                     tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
                     onBack = { nav.popBackStack() },
                     onDeleted = { nav.popBackStack() },
-                    onAddSubtitle = { nav.navigate("subtitles/${android.net.Uri.encode(f)}") },
+                    onAddSubtitle = { nav.navigate("subtitles/${android.net.Uri.encode(f)}/${entry.arguments?.getInt("tmdbId") ?: -1}") },
+                    onFixMatch = { nav.navigate("fixmatch/${android.net.Uri.encode(f)}") },
                 )
             }
             composable(
-                route = "subtitles/{folder}",
-                arguments = listOf(navArgument("folder") { type = NavType.StringType }),
+                route = "subtitles/{folder}/{tmdbId}",
+                arguments = listOf(
+                    navArgument("folder") { type = NavType.StringType },
+                    navArgument("tmdbId") { type = NavType.IntType },
+                ),
             ) { entry ->
                 SubtitleSearchScreen(
                     folder = entry.arguments?.getString("folder") ?: "",
+                    tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
                     onBack = { nav.popBackStack() },
+                )
+            }
+            composable(
+                route = "fixmatch/{folder}",
+                arguments = listOf(navArgument("folder") { type = NavType.StringType }),
+            ) { entry ->
+                FixMatchScreen(
+                    folder = entry.arguments?.getString("folder") ?: "",
+                    onBack = { nav.popBackStack() },
+                    onFixed = { nav.popBackStack() },
                 )
             }
         }

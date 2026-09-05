@@ -128,6 +128,8 @@ data class DeleteRequest(val path: String)
 
 data class DeleteResponse(val status: String?, val path: String?)
 
+data class OverrideRequest(val folder: String, val tmdb_id: Int)
+
 data class LibraryStatus(val scanning: Boolean?, val updated: Double?)
 
 data class RefreshResponse(val started: Boolean?, val scanning: Boolean?, val updated: Double?)
@@ -202,7 +204,7 @@ interface BackendApi {
     suspend fun subtitlesSearch(
         @Query("q") q: String?,
         @Query("lang") lang: String?,
-        @Query("video_path") videoPath: String?,
+        @Query("tmdb_id") tmdbId: Int?,
         @Query("season") season: Int?,
         @Query("episode") episode: Int?,
     ): List<SubtitleResult>
@@ -214,7 +216,10 @@ interface BackendApi {
     suspend fun subtitlesDownload(@Body body: SubtitleDownloadRequest): SubtitleDownloadResponse
 
     @POST("library/refresh")
-    suspend fun libraryRefresh(): RefreshResponse
+    suspend fun libraryRefresh(@Query("force") force: Boolean? = null): RefreshResponse
+
+    @POST("library/override")
+    suspend fun librarySetOverride(@Body body: OverrideRequest): RefreshResponse
 
     @GET("library/status")
     suspend fun libraryStatus(): LibraryStatus

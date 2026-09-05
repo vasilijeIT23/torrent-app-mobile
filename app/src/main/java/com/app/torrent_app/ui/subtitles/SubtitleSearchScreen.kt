@@ -24,7 +24,7 @@ private val LANGS = listOf("en", "sr", "hr", "bs", "es", "fr", "de", "it", "ru",
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SubtitleSearchScreen(folder: String, onBack: () -> Unit) {
+fun SubtitleSearchScreen(folder: String, tmdbId: Int, onBack: () -> Unit) {
     val context = LocalContext.current
     val repo = remember { SubtitleRepository(SettingsStore(context.applicationContext)) }
     val scope = rememberCoroutineScope()
@@ -58,7 +58,7 @@ fun SubtitleSearchScreen(folder: String, onBack: () -> Unit) {
             loading = true
             error = null
             try {
-                results = repo.search(videoPath, lang)
+                results = repo.search(if (tmdbId > 0) tmdbId else null, lang)
             } catch (e: Exception) {
                 error = e.message ?: "Search failed"
                 results = emptyList()
@@ -90,7 +90,7 @@ fun SubtitleSearchScreen(folder: String, onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { runSearch() }, enabled = videoPath != null) { Text("Search") }
+                Button(onClick = { runSearch() }) { Text("Search") }
             }
             if (videoPath == null && error == null) {
                 Spacer(Modifier.height(8.dp)); Text("Locating video file…", style = MaterialTheme.typography.labelMedium)

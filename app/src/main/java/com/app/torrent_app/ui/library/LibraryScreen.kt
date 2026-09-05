@@ -1,6 +1,9 @@
 package com.app.torrent_app.ui.library
 
+import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -29,6 +32,7 @@ object LibraryCache {
     var movies: List<LibraryItem>? = null
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LibraryScreen(onOpenMovie: (LibraryItem) -> Unit) {
     val context = LocalContext.current
@@ -57,12 +61,12 @@ fun LibraryScreen(onOpenMovie: (LibraryItem) -> Unit) {
         }
     }
 
-    fun refresh() {
+    fun refresh(force: Boolean) {
         scope.launch {
             scanning = true
             error = null
             try {
-                repo.refresh()
+                repo.refresh(force)
                 while (repo.status().scanning == true) {
                     delay(1500)
                 }
@@ -86,8 +90,18 @@ fun LibraryScreen(onOpenMovie: (LibraryItem) -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Text("Scanning…", style = MaterialTheme.typography.labelMedium)
             } else {
-                IconButton(onClick = { refresh() }) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "Refresh library")
+                Box(
+                    Modifier
+                        .combinedClickable(
+                            onClick = { refresh(false) },
+                            onLongClick = {
+                                Toast.makeText(context, "Rebuilding — re-matching all", Toast.LENGTH_SHORT).show()
+                                refresh(true)
+                            },
+                        )
+                        .padding(8.dp),
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Refresh (long-press to rebuild)")
                 }
             }
         }

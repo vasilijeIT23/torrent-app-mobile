@@ -34,6 +34,7 @@ fun LibraryMovieDetail(
     onBack: () -> Unit,
     onDeleted: () -> Unit,
     onAddSubtitle: () -> Unit = {},
+    onFixMatch: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val libRepo = remember { LibraryRepository(SettingsStore(context.applicationContext)) }
@@ -48,9 +49,14 @@ fun LibraryMovieDetail(
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
 
+    var detailError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(tmdbId) {
         if (tmdbId > 0) {
-            try { detail = discoverRepo.movie(tmdbId) } catch (_: Exception) {}
+            try {
+                detail = discoverRepo.movie(tmdbId)
+            } catch (e: Exception) {
+                detailError = e.message ?: e.toString()
+            }
         }
     }
 
@@ -125,6 +131,7 @@ fun LibraryMovieDetail(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = onAddSubtitle) { Text("Add subtitle") }
+                    OutlinedButton(onClick = onFixMatch) { Text("Fix match") }
                     OutlinedButton(
                         onClick = { confirmDelete = true },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -169,6 +176,6 @@ fun LibraryMovieDetail(
 }
 
 private fun parseFolder(folder: String): Pair<String, String?> {
-    val m = Regex("^(.*?)\\s*\\((\\d{4})\\)\\s*$").find(folder)
+    val m = Regex("^(.*?)\\((\\d{4})\\)").find(folder)
     return if (m != null) m.groupValues[1].trim() to m.groupValues[2] else folder to null
 }

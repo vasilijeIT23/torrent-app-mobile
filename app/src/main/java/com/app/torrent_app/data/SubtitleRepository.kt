@@ -13,8 +13,8 @@ class SubtitleRepository(private val settings: SettingsStore) {
 
     suspend fun movieVideo(folder: String): String? = api().libraryMovieVideo(folder).path
     suspend fun existing(videoPath: String): ExistingSubs = api().subtitlesExisting(videoPath)
-    suspend fun search(videoPath: String?, lang: String?): List<SubtitleResult> =
-        api().subtitlesSearch(null, lang, videoPath, null, null)
+    suspend fun search(tmdbId: Int?, lang: String?): List<SubtitleResult> =
+        api().subtitlesSearch(null, lang, tmdbId, null, null)
     suspend fun download(fileId: Long, lang: String, videoPath: String): SubtitleDownloadResponse =
         api().subtitlesDownload(SubtitleDownloadRequest(fileId, lang, videoPath, null))
 }

@@ -15,6 +15,7 @@ class LibraryRepository(private val settings: SettingsStore) {
     suspend fun shows(): List<LibraryItem> = api().libraryShows()
     suspend fun presentEpisodes(folder: String): List<PresentEpisode> = api().libraryShowEpisodes(folder)
     suspend fun delete(path: String): DeleteResponse = api().libraryDelete(DeleteRequest(path))
-    suspend fun refresh(): RefreshResponse = api().libraryRefresh()
+    suspend fun refresh(force: Boolean = false): RefreshResponse = api().libraryRefresh(if (force) true else null)
+    suspend fun setOverride(folder: String, tmdbId: Int) = api().librarySetOverride(OverrideRequest(folder, tmdbId))
     suspend fun status(): LibraryStatus = api().libraryStatus()
 }
