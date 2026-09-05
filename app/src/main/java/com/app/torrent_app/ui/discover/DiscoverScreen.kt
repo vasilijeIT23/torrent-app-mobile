@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,21 +63,21 @@ fun DiscoverScreen(onOpenDetail: (SearchItem) -> Unit = {}) {
     var error by remember { mutableStateOf<String?>(null) }
     var searched by remember { mutableStateOf(DiscoverCache.searched) }
 
-    fun doSearch() {
+    // eager search: runs ~0.5s after typing stops (effect cancels/restarts each keystroke)
+    LaunchedEffect(query) {
         val q = query.trim()
-        if (q.isEmpty()) return
-        loading = true
-        error = null
-        searched = true
-        scope.launch {
-            try {
-                results = repo.search(q)
-            } catch (e: Exception) {
-                error = e.message ?: "Search failed"
-                results = emptyList()
-            } finally {
-                loading = false
-            }
+        if (q.isEmpty()) { results = emptyList(); searched = false; error = null; return@LaunchedEffect }
+        if (q == DiscoverCache.query && results.isNotEmpty()) return@LaunchedEffect
+        delay(500)
+        loading = true; error = null; searched = true
+        try {
+            val r = repo.search(q)
+            results = r
+            DiscoverCache.query = q; DiscoverCache.results = r; DiscoverCache.searched = true
+        } catch (e: Exception) {
+            error = e.message ?: "Search failed"; results = emptyList()
+        } finally {
+            loading = false
         }
     }
 
