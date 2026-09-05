@@ -38,6 +38,7 @@ import androidx.navigation.navArgument
 import com.app.torrent_app.ui.detail.DetailScreen
 import com.app.torrent_app.ui.library.LibraryScreen
 import com.app.torrent_app.ui.library.LibraryMovieDetail
+import com.app.torrent_app.ui.library.LibraryShowDetail
 import com.app.torrent_app.ui.library.FixMatchScreen
 import com.app.torrent_app.ui.subtitles.SubtitleSearchScreen
 import com.app.torrent_app.ui.torrents.TorrentListScreen
@@ -57,6 +58,7 @@ private val tabs = listOf(Tab.Discover, Tab.Watchlist, Tab.Library, Tab.Download
 @Composable
 fun AppRoot() {
     val nav = rememberNavController()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     Scaffold(
         topBar = {
             TopAppBar(
@@ -101,9 +103,14 @@ fun AppRoot() {
             }
             composable(Tab.Watchlist.route) { Placeholder("Watchlist", "Your Letterboxd watchlist — later phase") }
             composable(Tab.Library.route) {
-                LibraryScreen(onOpenMovie = { item ->
-                    nav.navigate("libmovie/${android.net.Uri.encode(item.folder ?: "")}/${item.tmdb_id ?: -1}")
-                })
+                LibraryScreen(
+                    onOpenMovie = { item ->
+                        nav.navigate("libmovie/${android.net.Uri.encode(item.folder ?: "")}/${item.tmdb_id ?: -1}")
+                    },
+                    onOpenShow = { item ->
+                        nav.navigate("libshow/${android.net.Uri.encode(item.folder ?: "")}/${item.tmdb_id ?: -1}")
+                    },
+                )
             }
             composable(Tab.Downloads.route) { Placeholder("Downloads", "Active & recent downloads — later phase") }
             composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
@@ -154,6 +161,25 @@ fun AppRoot() {
                     onDeleted = { nav.popBackStack() },
                     onAddSubtitle = { nav.navigate("subtitles/${android.net.Uri.encode(f)}/${entry.arguments?.getInt("tmdbId") ?: -1}") },
                     onFixMatch = { nav.navigate("fixmatch/${android.net.Uri.encode(f)}") },
+                )
+            }
+            composable(
+                route = "libshow/{folder}/{tmdbId}",
+                arguments = listOf(
+                    navArgument("folder") { type = NavType.StringType },
+                    navArgument("tmdbId") { type = NavType.IntType },
+                ),
+            ) { entry ->
+                LibraryShowDetail(
+                    folder = entry.arguments?.getString("folder") ?: "",
+                    tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
+                    onBack = { nav.popBackStack() },
+                    onDownloadEpisode = { s, e ->
+                        android.widget.Toast.makeText(
+                            ctx, "Episode download comes next (S%02dE%02d)".format(s, e),
+                            android.widget.Toast.LENGTH_SHORT,
+                        ).show()
+                    },
                 )
             }
             composable(

@@ -27,101 +27,87 @@ import com.app.torrent_app.data.SettingsStore
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** In-memory cache so switching tabs doesn't re-fetch. Invalidated on delete. */
 object LibraryCache {
     var movies: List<LibraryItem>? = null
+    var shows: List<LibraryItem>? = null
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun LibraryScreen(onOpenMovie: (LibraryItem) -> Unit) {
+fun LibraryScreen(onOpenMovie: (LibraryItem) -> Unit, onOpenShow: (LibraryItem) -> Unit) {
     val context = LocalContext.current
     val repo = remember { LibraryRepository(SettingsStore(context.applicationContext)) }
     val scope = rememberCoroutineScope()
 
+    var tab by remember { mutableStateOf(0) } // 0 = movies, 1 = shows
     var movies by remember { mutableStateOf(LibraryCache.movies ?: emptyList()) }
-    var loading by remember { mutableStateOf(LibraryCache.movies == null) }
+    var shows by remember { mutableStateOf(LibraryCache.shows ?: emptyList()) }
+    var loading by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    // load once from the backend cache (only if we don't already have it in memory)
-    LaunchedEffect(Unit) {
-        if (LibraryCache.movies == null) {
-            loading = true
-            error = null
-            try {
-                val m = repo.movies()
-                LibraryCache.movies = m
-                movies = m
-            } catch (e: Exception) {
-                error = e.message ?: "Failed to load library"
-            } finally {
-                loading = false
-            }
-        }
+    suspend fun load() {
+        loading = true; error = null
+        try {
+            if (LibraryCache.movies == null) { movies = repo.movies(); LibraryCache.movies = movies }
+            if (LibraryCache.shows == null) { shows = repo.shows(); LibraryCache.shows = shows }
+        } catch (e: Exception) { error = e.message ?: "Failed to load library" }
+        finally { loading = false }
     }
+    LaunchedEffect(Unit) { if (LibraryCache.movies == null || LibraryCache.shows == null) load() }
 
     fun refresh(force: Boolean) {
         scope.launch {
-            scanning = true
-            error = null
+            scanning = true; error = null
             try {
                 repo.refresh(force)
-                while (repo.status().scanning == true) {
-                    delay(1500)
-                }
-                val m = repo.movies()
-                LibraryCache.movies = m
-                movies = m
-            } catch (e: Exception) {
-                error = e.message ?: "Refresh failed"
-            } finally {
-                scanning = false
-            }
+                while (repo.status().scanning == true) delay(1500)
+                movies = repo.movies(); LibraryCache.movies = movies
+                shows = repo.shows(); LibraryCache.shows = shows
+            } catch (e: Exception) { error = e.message ?: "Refresh failed" }
+            finally { scanning = false }
         }
     }
 
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Movies", style = MaterialTheme.typography.titleMedium)
+            FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("Movies") })
+            Spacer(Modifier.width(8.dp))
+            FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("Shows") })
             Spacer(Modifier.weight(1f))
             if (scanning) {
-                CircularProgressIndicator(Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
+                CircularProgressIndicator(Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
                 Text("Scanning…", style = MaterialTheme.typography.labelMedium)
             } else {
                 Box(
-                    Modifier
-                        .combinedClickable(
-                            onClick = { refresh(false) },
-                            onLongClick = {
-                                Toast.makeText(context, "Rebuilding — re-matching all", Toast.LENGTH_SHORT).show()
-                                refresh(true)
-                            },
-                        )
-                        .padding(8.dp),
-                ) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "Refresh (long-press to rebuild)")
-                }
+                    Modifier.combinedClickable(
+                        onClick = { refresh(false) },
+                        onLongClick = {
+                            Toast.makeText(context, "Rebuilding — re-matching all", Toast.LENGTH_SHORT).show()
+                            refresh(true)
+                        },
+                    ).padding(8.dp),
+                ) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh (long-press to rebuild)") }
             }
         }
         Spacer(Modifier.height(8.dp))
+        val items = if (tab == 0) movies else shows
         when {
-            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("Error: $error", color = MaterialTheme.colorScheme.error)
             }
-            movies.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("No movies yet — tap refresh to scan the server.")
+            items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(if (tab == 0) "No movies yet." else "No shows yet.")
             }
             else -> LazyVerticalGrid(
                 columns = GridCells.Fixed(3),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(movies) { m -> LibraryCard(m, onClick = { onOpenMovie(m) }) }
+                items(items) { it2 ->
+                    LibraryCard(it2, onClick = { if (tab == 0) onOpenMovie(it2) else onOpenShow(it2) })
+                }
             }
         }
     }
@@ -131,9 +117,7 @@ fun LibraryScreen(onOpenMovie: (LibraryItem) -> Unit) {
 private fun LibraryCard(m: LibraryItem, onClick: () -> Unit) {
     Column(Modifier.clickable { onClick() }) {
         AsyncImage(
-            model = m.poster,
-            contentDescription = m.title,
-            contentScale = ContentScale.Crop,
+            model = m.poster, contentDescription = m.title, contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(8.dp)),
         )
         Spacer(Modifier.height(4.dp))
