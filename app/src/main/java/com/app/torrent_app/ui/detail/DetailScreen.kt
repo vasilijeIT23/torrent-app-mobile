@@ -23,6 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -48,7 +49,7 @@ import com.app.torrent_app.data.TvDetail
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(mediaType: String, id: Int, onBack: () -> Unit, onDownloadMovie: (MovieDetail) -> Unit = {}, onOpenEpisodes: (Int, String?, String?) -> Unit = { _, _, _ -> }) {
+fun DetailScreen(mediaType: String, id: Int, onBack: () -> Unit, onDownloadMovie: (MovieDetail) -> Unit = {}, onOpenEpisodes: (Int, String?, String?) -> Unit = { _, _, _ -> }, onAddWatchlist: (Int, String) -> Unit = { _, _ -> }) {
     val context = LocalContext.current
     val repo = remember { DiscoverRepository(SettingsStore(context.applicationContext)) }
 
@@ -91,15 +92,15 @@ fun DetailScreen(mediaType: String, id: Int, onBack: () -> Unit, onDownloadMovie
                 error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Error: $error", color = MaterialTheme.colorScheme.error)
                 }
-                movie != null -> MovieContent(movie!!, onDownloadMovie)
-                tv != null -> TvContent(tv!!, onOpenEpisodes)
+                movie != null -> MovieContent(movie!!, onDownloadMovie, onAddWatchlist)
+                tv != null -> TvContent(tv!!, onOpenEpisodes, onAddWatchlist)
             }
         }
     }
 }
 
 @Composable
-private fun MovieContent(m: MovieDetail, onDownload: (MovieDetail) -> Unit) {
+private fun MovieContent(m: MovieDetail, onDownload: (MovieDetail) -> Unit, onAddWatchlist: (Int, String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Backdrop(m.backdrop ?: m.poster)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -113,7 +114,10 @@ private fun MovieContent(m: MovieDetail, onDownload: (MovieDetail) -> Unit) {
                 Text(m.genres!!.joinToString("  ·  "), style = MaterialTheme.typography.labelMedium)
             }
             m.director?.let { Text("Director: $it", style = MaterialTheme.typography.bodyMedium) }
-            Button(onClick = { onDownload(m) }) { Text("Download") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onDownload(m) }) { Text("Download") }
+                OutlinedButton(onClick = { onAddWatchlist(m.id, "movie") }) { Text("+ Watchlist") }
+            }
             m.tagline?.takeIf { it.isNotBlank() }?.let {
                 Text("\u201C$it\u201D", style = MaterialTheme.typography.bodyMedium)
             }
@@ -124,7 +128,7 @@ private fun MovieContent(m: MovieDetail, onDownload: (MovieDetail) -> Unit) {
 }
 
 @Composable
-private fun TvContent(t: TvDetail, onOpenEpisodes: (Int, String?, String?) -> Unit) {
+private fun TvContent(t: TvDetail, onOpenEpisodes: (Int, String?, String?) -> Unit, onAddWatchlist: (Int, String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Backdrop(t.backdrop ?: t.poster)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -140,7 +144,10 @@ private fun TvContent(t: TvDetail, onOpenEpisodes: (Int, String?, String?) -> Un
             if (!t.creators.isNullOrEmpty()) {
                 Text("Created by: ${t.creators!!.joinToString(", ")}", style = MaterialTheme.typography.bodyMedium)
             }
-            Button(onClick = { onOpenEpisodes(t.id, t.title, t.year) }) { Text("Browse & download episodes") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { onOpenEpisodes(t.id, t.title, t.year) }) { Text("Episodes") }
+                OutlinedButton(onClick = { onAddWatchlist(t.id, "tv") }) { Text("+ Watchlist") }
+            }
             t.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             if (!t.cast.isNullOrEmpty()) CastRow(t.cast!!)
             if (!t.seasons.isNullOrEmpty()) {

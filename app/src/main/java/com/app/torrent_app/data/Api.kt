@@ -145,6 +145,16 @@ data class DeleteResponse(val status: String?, val path: String?)
 
 data class HashRequest(val hash: String)
 
+data class WatchlistItem(val tmdb_id: Int?, val media_type: String?, val title: String?, val year: String?, val poster: String?, val on_disc: Boolean?)
+
+data class WatchlistIdRequest(val tmdb_id: Int)
+
+data class WatchlistAddRequest(val tmdb_id: Int, val media_type: String)
+
+data class ImportRequest(val username: String)
+
+data class ImportStatus(val active: Boolean?, val added: Int?, val total: Int?, val error: String?)
+
 data class OverrideRequest(val folder: String, val tmdb_id: Int)
 
 data class LibraryStatus(val scanning: Boolean?, val updated: Double?)
@@ -252,6 +262,21 @@ interface BackendApi {
 
     @POST("torrents/remove")
     suspend fun remove(@Body body: HashRequest): DeleteResponse
+
+    @GET("watchlist")
+    suspend fun watchlist(): List<WatchlistItem>
+
+    @POST("watchlist/add")
+    suspend fun watchlistAdd(@Body body: WatchlistAddRequest): List<WatchlistItem>
+
+    @POST("watchlist/remove")
+    suspend fun watchlistRemove(@Body body: WatchlistIdRequest): List<WatchlistItem>
+
+    @POST("watchlist/import")
+    suspend fun watchlistImport(@Body body: ImportRequest): ImportStatus
+
+    @GET("watchlist/import/status")
+    suspend fun watchlistImportStatus(): ImportStatus
 }
 
 

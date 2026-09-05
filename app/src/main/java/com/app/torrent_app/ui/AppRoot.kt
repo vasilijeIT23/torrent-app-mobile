@@ -33,6 +33,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.launch
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.app.torrent_app.ui.detail.DetailScreen
@@ -44,6 +47,10 @@ import com.app.torrent_app.ui.subtitles.SubtitleSearchScreen
 import com.app.torrent_app.ui.torrents.TorrentListScreen
 import com.app.torrent_app.ui.discover.DiscoverScreen
 import com.app.torrent_app.ui.downloads.DownloadsScreen
+import com.app.torrent_app.ui.watchlist.WatchlistScreen
+import com.app.torrent_app.ui.watchlist.WatchlistCache
+import com.app.torrent_app.data.SettingsStore
+import com.app.torrent_app.data.WatchlistRepository
 import com.app.torrent_app.ui.settings.SettingsScreen
 
 private sealed class Tab(val route: String, val label: String, val icon: ImageVector) {
@@ -60,6 +67,8 @@ private val tabs = listOf(Tab.Discover, Tab.Watchlist, Tab.Library, Tab.Download
 fun AppRoot() {
     val nav = rememberNavController()
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val wlScope = rememberCoroutineScope()
+    val wlRepo = remember { WatchlistRepository(SettingsStore(ctx.applicationContext)) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -102,7 +111,9 @@ fun AppRoot() {
                     nav.navigate("detail/${item.media_type ?: "movie"}/${item.id}")
                 })
             }
-            composable(Tab.Watchlist.route) { Placeholder("Watchlist", "Your Letterboxd watchlist — later phase") }
+            composable(Tab.Watchlist.route) {
+                WatchlistScreen(onOpen = { w -> w.tmdb_id?.let { nav.navigate("detail/${w.media_type ?: "movie"}/$it") } })
+            }
             composable(Tab.Library.route) {
                 LibraryScreen(
                     onOpenMovie = { item ->
@@ -131,6 +142,17 @@ fun AppRoot() {
                     },
                     onOpenEpisodes = { tid, ti, yr ->
                         nav.navigate("showepisodes/$tid/${android.net.Uri.encode(ti ?: "")}/${yr ?: "none"}")
+                    },
+                    onAddWatchlist = { mid, mtype ->
+                        wlScope.launch {
+                            try {
+                                wlRepo.add(mid, mtype)
+                                WatchlistCache.items = null
+                                android.widget.Toast.makeText(ctx, "Added to watchlist", android.widget.Toast.LENGTH_SHORT).show()
+                            } catch (e: Exception) {
+                                android.widget.Toast.makeText(ctx, "Failed: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }
                     },
                 )
             }
