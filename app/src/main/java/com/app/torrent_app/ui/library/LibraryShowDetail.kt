@@ -26,17 +26,18 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryShowDetail(
-    folder: String,
+    folder: String?,
     tmdbId: Int,
     onBack: () -> Unit,
-    onDownloadEpisode: (season: Int, episode: Int) -> Unit,
+    onDownloadEpisode: (title: String, year: String?, season: Int, episode: Int) -> Unit,
 ) {
     val context = LocalContext.current
     val discover = remember { DiscoverRepository(SettingsStore(context.applicationContext)) }
     val lib = remember { LibraryRepository(SettingsStore(context.applicationContext)) }
     val scope = rememberCoroutineScope()
 
-    var title by remember { mutableStateOf(folder) }
+    var title by remember { mutableStateOf(folder ?: "") }
+    var year by remember { mutableStateOf<String?>(null) }
     var seasons by remember { mutableStateOf(listOf<SeasonSummary>()) }
     var present by remember { mutableStateOf(setOf<Pair<Int, Int>>()) }
     var loading by remember { mutableStateOf(true) }
@@ -47,13 +48,14 @@ fun LibraryShowDetail(
         try {
             if (tmdbId > 0) {
                 val d = discover.tv(tmdbId)
-                title = d.title ?: folder
+                title = d.title ?: folder ?: " "
+                year = d.year
                 seasons = (d.seasons ?: emptyList()).filter { (it.season_number ?: 0) > 0 }
             }
-            present = lib.presentEpisodes(folder).mapNotNull { p ->
+            present = if (folder != null) lib.presentEpisodes(folder).mapNotNull { p ->
                 val s = p.season; val e = p.episode
                 if (s != null && e != null) s to e else null
-            }.toSet()
+            }.toSet() else emptySet()
         } catch (e: Exception) { error = e.message ?: "Failed to load" }
         finally { loading = false }
     }
@@ -79,7 +81,7 @@ fun LibraryShowDetail(
                             season = s,
                             present = present,
                             loadEpisodes = { n -> discover.season(tmdbId, n).episodes ?: emptyList() },
-                            onDownloadEpisode = onDownloadEpisode,
+                            onDownloadEpisode = { se, ep -> onDownloadEpisode(title, year, se, ep) },
                         )
                     }
                 }

@@ -112,6 +112,21 @@ data class CommitRequest(val hash: String, val selected: List<Int>)
 
 data class CommitResponse(val status: String?, val hash: String?, val downloading: Int?, val skipped: Int?)
 
+data class StartResponse(val status: String?, val hash: String?, val dest: String?)
+
+data class StatusItem(
+    val name: String?,
+    val hash: String?,
+    val state: String?,
+    val progress: Double?,
+    val dlspeed: Long?,
+    val eta: Long?,
+    val size: Long?,
+    val tags: String?,
+    val transfer: String?,
+    val subtitle: String?,
+)
+
 
 data class LibraryItem(
     val folder: String?,
@@ -127,6 +142,8 @@ data class PresentEpisode(val season: Int?, val episode: Int?)
 data class DeleteRequest(val path: String)
 
 data class DeleteResponse(val status: String?, val path: String?)
+
+data class HashRequest(val hash: String)
 
 data class OverrideRequest(val folder: String, val tmdb_id: Int)
 
@@ -226,6 +243,15 @@ interface BackendApi {
 
     @POST("torrents/commit")
     suspend fun commit(@Body body: CommitRequest): CommitResponse
+
+    @POST("torrents/start")
+    suspend fun start(@Body body: InspectRequest): StartResponse
+
+    @GET("status")
+    suspend fun status(): List<StatusItem>
+
+    @POST("torrents/remove")
+    suspend fun remove(@Body body: HashRequest): DeleteResponse
 }
 
 
@@ -234,6 +260,9 @@ interface BackendApi {
 object ApiProvider {
     fun create(baseUrl: String, token: String): BackendApi {
         val client = OkHttpClient.Builder()
+            .connectTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
             .addInterceptor(Interceptor { chain ->
                 val b = chain.request().newBuilder()
                 if (token.isNotBlank()) b.addHeader("X-Auth-Token", token)

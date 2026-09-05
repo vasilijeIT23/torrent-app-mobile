@@ -18,4 +18,7 @@ class DownloadRepository(private val settings: SettingsStore) {
 
     suspend fun commit(hash: String, selected: List<Int>): CommitResponse =
         api().commit(CommitRequest(hash, selected))
+    suspend fun start(req: InspectRequest): StartResponse = api().start(req)
+    suspend fun status(): List<StatusItem> = api().status()
+    suspend fun remove(hash: String) = api().remove(HashRequest(hash))
 }

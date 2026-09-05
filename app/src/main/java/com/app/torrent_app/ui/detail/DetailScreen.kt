@@ -48,7 +48,7 @@ import com.app.torrent_app.data.TvDetail
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(mediaType: String, id: Int, onBack: () -> Unit, onDownloadMovie: (MovieDetail) -> Unit = {}) {
+fun DetailScreen(mediaType: String, id: Int, onBack: () -> Unit, onDownloadMovie: (MovieDetail) -> Unit = {}, onOpenEpisodes: (Int, String?, String?) -> Unit = { _, _, _ -> }) {
     val context = LocalContext.current
     val repo = remember { DiscoverRepository(SettingsStore(context.applicationContext)) }
 
@@ -92,7 +92,7 @@ fun DetailScreen(mediaType: String, id: Int, onBack: () -> Unit, onDownloadMovie
                     Text("Error: $error", color = MaterialTheme.colorScheme.error)
                 }
                 movie != null -> MovieContent(movie!!, onDownloadMovie)
-                tv != null -> TvContent(tv!!)
+                tv != null -> TvContent(tv!!, onOpenEpisodes)
             }
         }
     }
@@ -124,7 +124,7 @@ private fun MovieContent(m: MovieDetail, onDownload: (MovieDetail) -> Unit) {
 }
 
 @Composable
-private fun TvContent(t: TvDetail) {
+private fun TvContent(t: TvDetail, onOpenEpisodes: (Int, String?, String?) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Backdrop(t.backdrop ?: t.poster)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -140,6 +140,7 @@ private fun TvContent(t: TvDetail) {
             if (!t.creators.isNullOrEmpty()) {
                 Text("Created by: ${t.creators!!.joinToString(", ")}", style = MaterialTheme.typography.bodyMedium)
             }
+            Button(onClick = { onOpenEpisodes(t.id, t.title, t.year) }) { Text("Browse & download episodes") }
             t.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             if (!t.cast.isNullOrEmpty()) CastRow(t.cast!!)
             if (!t.seasons.isNullOrEmpty()) {

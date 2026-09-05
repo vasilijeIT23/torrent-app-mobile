@@ -41,7 +41,14 @@ import coil.compose.AsyncImage
 import com.app.torrent_app.data.DiscoverRepository
 import com.app.torrent_app.data.SearchItem
 import com.app.torrent_app.data.SettingsStore
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+object DiscoverCache {
+    var query: String = ""
+    var results: List<SearchItem> = emptyList()
+    var searched: Boolean = false
+}
 
 @Composable
 fun DiscoverScreen(onOpenDetail: (SearchItem) -> Unit = {}) {
@@ -49,11 +56,11 @@ fun DiscoverScreen(onOpenDetail: (SearchItem) -> Unit = {}) {
     val repo = remember { DiscoverRepository(SettingsStore(context.applicationContext)) }
     val scope = rememberCoroutineScope()
 
-    var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf(listOf<SearchItem>()) }
+    var query by remember { mutableStateOf(DiscoverCache.query) }
+    var results by remember { mutableStateOf(DiscoverCache.results) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var searched by remember { mutableStateOf(false) }
+    var searched by remember { mutableStateOf(DiscoverCache.searched) }
 
     fun doSearch() {
         val q = query.trim()
@@ -74,19 +81,13 @@ fun DiscoverScreen(onOpenDetail: (SearchItem) -> Unit = {}) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = { Text("Search movies & shows") },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { doSearch() }),
-                modifier = Modifier.weight(1f),
-            )
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = { doSearch() }) { Text("Go") }
-        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text("Search movies & shows") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
         Spacer(Modifier.height(12.dp))
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

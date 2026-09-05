@@ -43,6 +43,7 @@ import com.app.torrent_app.ui.library.FixMatchScreen
 import com.app.torrent_app.ui.subtitles.SubtitleSearchScreen
 import com.app.torrent_app.ui.torrents.TorrentListScreen
 import com.app.torrent_app.ui.discover.DiscoverScreen
+import com.app.torrent_app.ui.downloads.DownloadsScreen
 import com.app.torrent_app.ui.settings.SettingsScreen
 
 private sealed class Tab(val route: String, val label: String, val icon: ImageVector) {
@@ -112,7 +113,7 @@ fun AppRoot() {
                     },
                 )
             }
-            composable(Tab.Downloads.route) { Placeholder("Downloads", "Active & recent downloads — later phase") }
+            composable(Tab.Downloads.route) { DownloadsScreen() }
             composable("settings") { SettingsScreen(onBack = { nav.popBackStack() }) }
             composable(
                 route = "detail/{mediaType}/{id}",
@@ -126,22 +127,48 @@ fun AppRoot() {
                     id = entry.arguments?.getInt("id") ?: 0,
                     onBack = { nav.popBackStack() },
                     onDownloadMovie = { m ->
-                        nav.navigate("torrents/movie/${android.net.Uri.encode(m.title ?: "")}/${m.year ?: "none"}")
+                        nav.navigate("torrents/movie/${android.net.Uri.encode(m.title ?: "")}/${m.year ?: "none"}/-1/-1")
+                    },
+                    onOpenEpisodes = { tid, ti, yr ->
+                        nav.navigate("showepisodes/$tid/${android.net.Uri.encode(ti ?: "")}/${yr ?: "none"}")
                     },
                 )
             }
             composable(
-                route = "torrents/{type}/{title}/{year}",
+                route = "showepisodes/{tmdbId}/{title}/{year}",
                 arguments = listOf(
-                    navArgument("type") { type = NavType.StringType },
+                    navArgument("tmdbId") { type = NavType.IntType },
                     navArgument("title") { type = NavType.StringType },
                     navArgument("year") { type = NavType.StringType },
                 ),
             ) { entry ->
+                LibraryShowDetail(
+                    folder = null,
+                    tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
+                    onBack = { nav.popBackStack() },
+                    onDownloadEpisode = { t, y, se, ep ->
+                        nav.navigate("torrents/tv/${android.net.Uri.encode(t)}/${y ?: "none"}/$se/$ep")
+                    },
+                )
+            }
+            composable(
+                route = "torrents/{type}/{title}/{year}/{season}/{episode}",
+                arguments = listOf(
+                    navArgument("type") { type = NavType.StringType },
+                    navArgument("title") { type = NavType.StringType },
+                    navArgument("year") { type = NavType.StringType },
+                    navArgument("season") { type = NavType.IntType },
+                    navArgument("episode") { type = NavType.IntType },
+                ),
+            ) { entry ->
+                val se = entry.arguments?.getInt("season") ?: -1
+                val ep = entry.arguments?.getInt("episode") ?: -1
                 TorrentListScreen(
                     type = entry.arguments?.getString("type") ?: "movie",
                     title = entry.arguments?.getString("title") ?: "",
                     year = entry.arguments?.getString("year")?.takeIf { it != "none" },
+                    season = se.takeIf { it > 0 },
+                    episode = ep.takeIf { it > 0 },
                     onBack = { nav.popBackStack() },
                     onStarted = { nav.popBackStack() },
                 )
@@ -174,11 +201,8 @@ fun AppRoot() {
                     folder = entry.arguments?.getString("folder") ?: "",
                     tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
                     onBack = { nav.popBackStack() },
-                    onDownloadEpisode = { s, e ->
-                        android.widget.Toast.makeText(
-                            ctx, "Episode download comes next (S%02dE%02d)".format(s, e),
-                            android.widget.Toast.LENGTH_SHORT,
-                        ).show()
+                    onDownloadEpisode = { t, y, s, e ->
+                        nav.navigate("torrents/tv/${android.net.Uri.encode(t)}/${y ?: "none"}/$s/$e")
                     },
                 )
             }

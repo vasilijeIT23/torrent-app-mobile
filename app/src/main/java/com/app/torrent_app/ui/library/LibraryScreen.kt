@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +31,7 @@ import kotlinx.coroutines.launch
 object LibraryCache {
     var movies: List<LibraryItem>? = null
     var shows: List<LibraryItem>? = null
+    var tab: Int = 0
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -39,7 +41,8 @@ fun LibraryScreen(onOpenMovie: (LibraryItem) -> Unit, onOpenShow: (LibraryItem) 
     val repo = remember { LibraryRepository(SettingsStore(context.applicationContext)) }
     val scope = rememberCoroutineScope()
 
-    var tab by remember { mutableStateOf(0) } // 0 = movies, 1 = shows
+    var tab by remember { mutableStateOf(LibraryCache.tab) } // 0=movies 1=shows (persisted in cache)
+    var libQuery by remember { mutableStateOf("") }
     var movies by remember { mutableStateOf(LibraryCache.movies ?: emptyList()) }
     var shows by remember { mutableStateOf(LibraryCache.shows ?: emptyList()) }
     var loading by remember { mutableStateOf(false) }
@@ -71,9 +74,9 @@ fun LibraryScreen(onOpenMovie: (LibraryItem) -> Unit, onOpenShow: (LibraryItem) 
 
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("Movies") })
+            FilterChip(selected = tab == 0, onClick = { tab = 0; LibraryCache.tab = 0 }, label = { Text("Movies") })
             Spacer(Modifier.width(8.dp))
-            FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("Shows") })
+            FilterChip(selected = tab == 1, onClick = { tab = 1; LibraryCache.tab = 1 }, label = { Text("Shows") })
             Spacer(Modifier.weight(1f))
             if (scanning) {
                 CircularProgressIndicator(Modifier.size(20.dp)); Spacer(Modifier.width(8.dp))
@@ -91,7 +94,18 @@ fun LibraryScreen(onOpenMovie: (LibraryItem) -> Unit, onOpenShow: (LibraryItem) 
             }
         }
         Spacer(Modifier.height(8.dp))
-        val items = if (tab == 0) movies else shows
+        OutlinedTextField(
+            value = libQuery,
+            onValueChange = { libQuery = it },
+            label = { Text("Search library") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        val all = if (tab == 0) movies else shows
+        val items = if (libQuery.isBlank()) all else all.filter {
+            (it.title ?: it.folder ?: "").contains(libQuery, ignoreCase = true)
+        }
         when {
             loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

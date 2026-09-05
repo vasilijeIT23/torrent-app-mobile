@@ -29,6 +29,8 @@ fun TorrentListScreen(
     type: String,
     title: String,
     year: String?,
+    season: Int? = null,
+    episode: Int? = null,
     onBack: () -> Unit,
     onStarted: () -> Unit,
 ) {
@@ -44,7 +46,7 @@ fun TorrentListScreen(
         loading = true
         error = null
         try {
-            results = repo.search(type, title, year, null, null)
+            results = repo.search(type, title, year, season, episode)
         } catch (e: Exception) {
             error = e.message ?: "Search failed"
         } finally {
@@ -88,8 +90,8 @@ fun TorrentListScreen(
                 type = type,
                 title = title,
                 year = year,
-                season = null,
-                episode = null,
+                season = season,
+                episode = episode,
             ),
             repo = repo,
             onDismiss = { picked = null },
@@ -227,7 +229,28 @@ private fun FileSelectDialog(
                 },
             ) { Text(if (committing) "Starting\u2026" else "Download (${selected.size})") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = {
+            Row {
+                TextButton(
+                    enabled = !committing,
+                    onClick = {
+                        scope.launch {
+                            committing = true
+                            error = null
+                            try {
+                                repo.start(request)
+                                onStarted()
+                            } catch (e: Exception) {
+                                error = e.message ?: "Start failed"
+                            } finally {
+                                committing = false
+                            }
+                        }
+                    },
+                ) { Text("Download all") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
     )
 }
 
