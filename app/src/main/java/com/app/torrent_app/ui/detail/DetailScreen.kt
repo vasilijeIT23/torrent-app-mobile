@@ -5,14 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
@@ -32,9 +35,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,7 +55,7 @@ import com.app.torrent_app.data.TvDetail
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(mediaType: String, id: Int, onBack: () -> Unit, onDownloadMovie: (MovieDetail) -> Unit = {}, onOpenEpisodes: (Int, String?, String?) -> Unit = { _, _, _ -> }, onAddWatchlist: (Int, String) -> Unit = { _, _ -> }) {
+fun DetailScreen(mediaType: String, id: Int, onBack: () -> Unit, onDownloadMovie: (MovieDetail) -> Unit = {}, onOpenSeason: (Int, Int, String?, String?) -> Unit = { _, _, _, _ -> }, onAddWatchlist: (Int, String) -> Unit = { _, _ -> }) {
     val context = LocalContext.current
     val repo = remember { DiscoverRepository(SettingsStore(context.applicationContext)) }
 
@@ -93,7 +99,7 @@ fun DetailScreen(mediaType: String, id: Int, onBack: () -> Unit, onDownloadMovie
                     Text("Error: $error", color = MaterialTheme.colorScheme.error)
                 }
                 movie != null -> MovieContent(movie!!, onDownloadMovie, onAddWatchlist)
-                tv != null -> TvContent(tv!!, onOpenEpisodes, onAddWatchlist)
+                tv != null -> TvContent(tv!!, onOpenSeason, onAddWatchlist)
             }
         }
     }
@@ -128,8 +134,10 @@ private fun MovieContent(m: MovieDetail, onDownload: (MovieDetail) -> Unit, onAd
 }
 
 @Composable
-private fun TvContent(t: TvDetail, onOpenEpisodes: (Int, String?, String?) -> Unit, onAddWatchlist: (Int, String) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+private fun TvContent(t: TvDetail, onOpenSeason: (Int, Int, String?, String?) -> Unit, onAddWatchlist: (Int, String) -> Unit) {
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().verticalScroll(scrollState)) {
         Backdrop(t.backdrop ?: t.poster)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(t.title ?: "", style = MaterialTheme.typography.headlineSmall)
@@ -145,14 +153,16 @@ private fun TvContent(t: TvDetail, onOpenEpisodes: (Int, String?, String?) -> Un
                 Text("Created by: ${t.creators!!.joinToString(", ")}", style = MaterialTheme.typography.bodyMedium)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { onOpenEpisodes(t.id, t.title, t.year) }) { Text("Episodes") }
+                Button(onClick = { scope.launch { scrollState.animateScrollTo(scrollState.maxValue) } }) { Text("Episodes") }
                 OutlinedButton(onClick = { onAddWatchlist(t.id, "tv") }) { Text("+ Watchlist") }
             }
             t.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
             if (!t.cast.isNullOrEmpty()) CastRow(t.cast!!)
             if (!t.seasons.isNullOrEmpty()) {
                 Text("Seasons", style = MaterialTheme.typography.titleMedium)
-                t.seasons!!.forEach { SeasonRow(it) }
+                t.seasons!!.forEach { se ->
+                    SeasonRow(se) { onOpenSeason(t.id, se.season_number ?: 0, t.title, t.year) }
+                }
             }
         }
     }
@@ -195,21 +205,29 @@ private fun CastRow(cast: List<CastMember>) {
 }
 
 @Composable
-private fun SeasonRow(s: SeasonSummary) {
+private fun SeasonRow(s: SeasonSummary, onClick: () -> Unit) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { /* episode grid comes in a later phase */ }
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.Top,
     ) {
+        AsyncImage(
+            model = s.poster,
+            contentDescription = s.name,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.width(72.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)),
+        )
+        Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(s.name ?: "Season ${s.season_number}", style = MaterialTheme.typography.bodyLarge)
             Text(
-                "${s.episode_count ?: 0} episodes",
+                listOfNotNull(s.air_date?.take(4), "${s.episode_count ?: 0} episodes").joinToString("  ·  "),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            s.overview?.takeIf { it.isNotBlank() }?.let {
+                Spacer(Modifier.height(2.dp))
+                Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            }
         }
         Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null)
     }

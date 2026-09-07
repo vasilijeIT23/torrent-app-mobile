@@ -11,6 +11,14 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 // ---- DTOs (property names match the backend's JSON keys) ----
+data class BrowseSections(
+    val popular_movies: List<SearchItem>?,
+    val upcoming_movies: List<SearchItem>?,
+    val popular_tv: List<SearchItem>?,
+    val returning_tv: List<SearchItem>?,
+    val airing_tv: List<SearchItem>?,
+)
+
 data class SearchItem(
     val id: Int,
     val media_type: String?,
@@ -44,6 +52,7 @@ data class SeasonSummary(
     val name: String?,
     val episode_count: Int?,
     val air_date: String?,
+    val overview: String?,
     val poster: String?,
 )
 
@@ -187,6 +196,9 @@ data class SubtitleDownloadResponse(val status: String?, val path: String?, val 
 
 // ---- Retrofit interface (discover endpoints for now) ----
 interface BackendApi {
+    @GET("discover/browse")
+    suspend fun browse(): BrowseSections
+
     @GET("discover/search")
     suspend fun search(@Query("q") q: String): List<SearchItem>
 

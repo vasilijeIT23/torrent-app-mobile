@@ -1,7 +1,9 @@
 package com.app.torrent_app.ui.watchlist
 
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -25,7 +27,7 @@ import kotlinx.coroutines.launch
 
 object WatchlistCache { var items: List<WatchlistItem>? = null }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun WatchlistScreen(onOpen: (WatchlistItem) -> Unit) {
     val context = LocalContext.current
@@ -38,22 +40,22 @@ fun WatchlistScreen(onOpen: (WatchlistItem) -> Unit) {
     var showImport by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
     var tab by remember { mutableStateOf(0) } // 0 movies, 1 shows
+    var toRemove by remember { mutableStateOf<WatchlistItem?>(null) }
 
     suspend fun reload() { items = repo.list(); WatchlistCache.items = items }
     LaunchedEffect(Unit) { if (WatchlistCache.items == null) { try { reload() } catch (_: Exception) {}; loading = false } }
 
     Column(Modifier.fillMaxSize().padding(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Watchlist", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.weight(1f))
-            if (importing) { CircularProgressIndicator(Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Importing…", style = MaterialTheme.typography.labelSmall) }
-            else TextButton(onClick = { showImport = true }) { Text("Import from Letterboxd") }
-        }
-        Spacer(Modifier.height(8.dp))
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             FilterChip(selected = tab == 0, onClick = { tab = 0 }, label = { Text("Movies") })
             Spacer(Modifier.width(8.dp))
             FilterChip(selected = tab == 1, onClick = { tab = 1 }, label = { Text("Shows") })
+            Spacer(Modifier.width(37.dp))
+            Row (verticalAlignment = Alignment.CenterVertically) {
+                if (importing) { CircularProgressIndicator(Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)); Text("Importing…", style = MaterialTheme.typography.labelSmall) }
+                else TextButton(onClick = { showImport = true }) { Text("Import from Letterboxd") }
+            }
         }
         Spacer(Modifier.height(8.dp))
         val shown = items.filter { (it.media_type ?: "movie") == (if (tab == 0) "movie" else "tv") }
@@ -64,7 +66,7 @@ fun WatchlistScreen(onOpen: (WatchlistItem) -> Unit) {
                 columns = GridCells.Fixed(3),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) { items(shown) { w -> WatchCard(w, onClick = { onOpen(w) }) } }
+            ) { items(shown) { w -> WatchCard(w, onClick = { onOpen(w) }, onLongPress = { toRemove = w }) } }
         }
     }
 
@@ -98,11 +100,29 @@ fun WatchlistScreen(onOpen: (WatchlistItem) -> Unit) {
             dismissButton = { TextButton(onClick = { showImport = false }) { Text("Cancel") } },
         )
     }
+
+    toRemove?.let { w ->
+        AlertDialog(
+            onDismissRequest = { toRemove = null },
+            title = { Text("Remove from watchlist?") },
+            text = { Text(w.title ?: "") },
+            confirmButton = {
+                TextButton(onClick = {
+                    val id = w.tmdb_id
+                    toRemove = null
+                    if (id != null) scope.launch {
+                        try { repo.remove(id); reload() } catch (_: Exception) {}
+                    }
+                }) { Text("Remove", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { toRemove = null }) { Text("Cancel") } },
+        )
+    }
 }
 
 @Composable
-private fun WatchCard(w: WatchlistItem, onClick: () -> Unit) {
-    Column(Modifier.clickable { onClick() }) {
+private fun WatchCard(w: WatchlistItem, onClick: () -> Unit, onLongPress: () -> Unit) {
+    Column(Modifier.combinedClickable(onClick = onClick, onLongClick = onLongPress)) {
         Box {
             AsyncImage(
                 model = w.poster, contentDescription = w.title, contentScale = ContentScale.Crop,

@@ -37,8 +37,6 @@ fun DownloadsScreen() {
     }
 
     Column(Modifier.fillMaxSize().padding(12.dp)) {
-        Text("Downloads", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(8.dp))
         when {
             firstLoad -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             error != null && items.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

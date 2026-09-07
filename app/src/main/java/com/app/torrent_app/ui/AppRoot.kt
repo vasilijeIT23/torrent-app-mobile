@@ -42,6 +42,7 @@ import com.app.torrent_app.ui.detail.DetailScreen
 import com.app.torrent_app.ui.library.LibraryScreen
 import com.app.torrent_app.ui.library.LibraryMovieDetail
 import com.app.torrent_app.ui.library.LibraryShowDetail
+import com.app.torrent_app.ui.library.SeasonEpisodesScreen
 import com.app.torrent_app.ui.library.FixMatchScreen
 import com.app.torrent_app.ui.subtitles.SubtitleSearchScreen
 import com.app.torrent_app.ui.torrents.TorrentListScreen
@@ -72,7 +73,7 @@ fun AppRoot() {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Torrent Remote") },
+                title = { Text("SKINI ME") },
                 actions = {
                     IconButton(onClick = { nav.navigate("settings") }) {
                         Icon(Icons.Filled.Settings, contentDescription = "Settings")
@@ -140,8 +141,8 @@ fun AppRoot() {
                     onDownloadMovie = { m ->
                         nav.navigate("torrents/movie/${android.net.Uri.encode(m.title ?: "")}/${m.year ?: "none"}/-1/-1")
                     },
-                    onOpenEpisodes = { tid, ti, yr ->
-                        nav.navigate("showepisodes/$tid/${android.net.Uri.encode(ti ?: "")}/${yr ?: "none"}")
+                    onOpenSeason = { tid, se, ti, yr ->
+                        nav.navigate("season/$tid/$se/${android.net.Uri.encode(ti ?: "")}/${yr ?: "none"}/none")
                     },
                     onAddWatchlist = { mid, mtype ->
                         wlScope.launch {
@@ -167,6 +168,28 @@ fun AppRoot() {
                 LibraryShowDetail(
                     folder = null,
                     tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
+                    onBack = { nav.popBackStack() },
+                    onOpenSeason = { se, ti, yr ->
+                        nav.navigate("season/${entry.arguments?.getInt("tmdbId") ?: -1}/$se/${android.net.Uri.encode(ti)}/${yr ?: "none"}/none")
+                    },
+                )
+            }
+            composable(
+                route = "season/{tmdbId}/{season}/{title}/{year}/{folder}",
+                arguments = listOf(
+                    navArgument("tmdbId") { type = NavType.IntType },
+                    navArgument("season") { type = NavType.IntType },
+                    navArgument("title") { type = NavType.StringType },
+                    navArgument("year") { type = NavType.StringType },
+                    navArgument("folder") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                SeasonEpisodesScreen(
+                    tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
+                    season = entry.arguments?.getInt("season") ?: 1,
+                    title = entry.arguments?.getString("title") ?: "",
+                    year = entry.arguments?.getString("year")?.takeIf { it != "none" },
+                    folder = entry.arguments?.getString("folder")?.takeIf { it != "none" && it.isNotBlank() },
                     onBack = { nav.popBackStack() },
                     onDownloadEpisode = { t, y, se, ep ->
                         nav.navigate("torrents/tv/${android.net.Uri.encode(t)}/${y ?: "none"}/$se/$ep")
@@ -219,12 +242,13 @@ fun AppRoot() {
                     navArgument("tmdbId") { type = NavType.IntType },
                 ),
             ) { entry ->
+                val lf2 = entry.arguments?.getString("folder") ?: ""
                 LibraryShowDetail(
-                    folder = entry.arguments?.getString("folder") ?: "",
+                    folder = lf2,
                     tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
                     onBack = { nav.popBackStack() },
-                    onDownloadEpisode = { t, y, s, e ->
-                        nav.navigate("torrents/tv/${android.net.Uri.encode(t)}/${y ?: "none"}/$s/$e")
+                    onOpenSeason = { se, ti, yr ->
+                        nav.navigate("season/${entry.arguments?.getInt("tmdbId") ?: -1}/$se/${android.net.Uri.encode(ti)}/${yr ?: "none"}/${android.net.Uri.encode(lf2)}")
                     },
                 )
             }

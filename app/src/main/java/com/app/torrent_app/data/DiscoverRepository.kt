@@ -12,6 +12,7 @@ class DiscoverRepository(private val settings: SettingsStore) {
     }
 
     suspend fun search(q: String) = api().search(q)
+    suspend fun browse() = api().browse()
     suspend fun movie(id: Int) = api().movie(id)
     suspend fun tv(id: Int) = api().tv(id)
     suspend fun season(id: Int, n: Int) = api().season(id, n)
