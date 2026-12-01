@@ -1,9 +1,9 @@
 package com.app.torrent_app.ui.library
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -11,12 +11,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.app.torrent_app.data.DiscoverRepository
 import com.app.torrent_app.data.Episode
 import com.app.torrent_app.data.LibraryRepository
@@ -28,10 +25,9 @@ fun SeasonEpisodesScreen(
     tmdbId: Int,
     season: Int,
     title: String,
-    year: String?,
     folder: String?,
     onBack: () -> Unit,
-    onDownloadEpisode: (title: String, year: String?, season: Int, episode: Int) -> Unit,
+    onOpenEpisode: (episode: Int) -> Unit,
 ) {
     val context = LocalContext.current
     val discover = remember { DiscoverRepository(SettingsStore(context.applicationContext)) }
@@ -67,12 +63,12 @@ fun SeasonEpisodesScreen(
                 error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Error: $error", color = MaterialTheme.colorScheme.error)
                 }
-                else -> LazyColumn(Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                else -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
                     items(episodes) { ep ->
                         EpisodeRow(
                             ep = ep,
                             have = (ep.episode_number ?: -1) in present,
-                            onGet = { onDownloadEpisode(title, year, season, ep.episode_number ?: 0) },
+                            onClick = { onOpenEpisode(ep.episode_number ?: 0) },
                         )
                     }
                 }
@@ -81,34 +77,17 @@ fun SeasonEpisodesScreen(
     }
 }
 
+/** Episode list row: number, name and a check when the file is on disc. */
 @Composable
-private fun EpisodeRow(ep: Episode, have: Boolean, onGet: () -> Unit) {
-    Row(verticalAlignment = Alignment.Top) {
-        AsyncImage(
-            model = ep.still, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.width(120.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)),
+private fun EpisodeRow(ep: Episode, have: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "E${ep.episode_number ?: 0}  ${ep.name ?: ""}", Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text("E${ep.episode_number ?: 0}  ${ep.name ?: ""}", style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(
-                listOfNotNull(ep.air_date, ep.runtime?.let { "$it min" }).joinToString("  ·  "),
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            ep.overview?.takeIf { it.isNotBlank() }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.height(4.dp))
-            if (have) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(4.dp))
-                    Text("On disc", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                }
-            } else {
-                TextButton(onClick = onGet, contentPadding = PaddingValues(0.dp)) { Text("Get") }
-            }
-        }
+        if (have) Icon(Icons.Filled.Check, contentDescription = "On disc", tint = MaterialTheme.colorScheme.primary)
     }
 }

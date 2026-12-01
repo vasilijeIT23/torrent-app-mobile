@@ -39,9 +39,11 @@ import kotlinx.coroutines.launch
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import com.app.torrent_app.ui.detail.DetailScreen
+import com.app.torrent_app.ui.detail.EpisodeDetailScreen
 import com.app.torrent_app.ui.library.LibraryScreen
 import com.app.torrent_app.ui.library.LibraryMovieDetail
 import com.app.torrent_app.ui.library.LibraryShowDetail
+import com.app.torrent_app.ui.library.SeasonListScreen
 import com.app.torrent_app.ui.library.SeasonEpisodesScreen
 import com.app.torrent_app.ui.library.FixMatchScreen
 import com.app.torrent_app.ui.subtitles.SubtitleSearchScreen
@@ -169,7 +171,7 @@ fun AppRoot() {
                     navArgument("year") { type = NavType.StringType },
                 ),
             ) { entry ->
-                LibraryShowDetail(
+                SeasonListScreen(
                     folder = null,
                     tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
                     onBack = { nav.popBackStack() },
@@ -188,16 +190,50 @@ fun AppRoot() {
                     navArgument("folder") { type = NavType.StringType },
                 ),
             ) { entry ->
+                val tid = entry.arguments?.getInt("tmdbId") ?: -1
+                val se = entry.arguments?.getInt("season") ?: 1
+                val ti = entry.arguments?.getString("title") ?: ""
+                val fo = entry.arguments?.getString("folder")?.takeIf { it != "none" && it.isNotBlank() }
                 SeasonEpisodesScreen(
-                    tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
-                    season = entry.arguments?.getInt("season") ?: 1,
-                    title = entry.arguments?.getString("title") ?: "",
-                    year = entry.arguments?.getString("year")?.takeIf { it != "none" },
-                    folder = entry.arguments?.getString("folder")?.takeIf { it != "none" && it.isNotBlank() },
+                    tmdbId = tid,
+                    season = se,
+                    title = ti,
+                    folder = fo,
                     onBack = { nav.popBackStack() },
-                    onDownloadEpisode = { t, y, se, ep ->
-                        nav.navigate("torrents/tv/${android.net.Uri.encode(t)}/${y ?: "none"}/$se/$ep")
+                    onOpenEpisode = { ep ->
+                        nav.navigate(
+                            "episode/$tid/$se/$ep/${android.net.Uri.encode(ti)}/${entry.arguments?.getString("year") ?: "none"}/" +
+                                (fo?.let { android.net.Uri.encode(it) } ?: "none")
+                        )
                     },
+                )
+            }
+            composable(
+                route = "episode/{tmdbId}/{season}/{episode}/{title}/{year}/{folder}",
+                arguments = listOf(
+                    navArgument("tmdbId") { type = NavType.IntType },
+                    navArgument("season") { type = NavType.IntType },
+                    navArgument("episode") { type = NavType.IntType },
+                    navArgument("title") { type = NavType.StringType },
+                    navArgument("year") { type = NavType.StringType },
+                    navArgument("folder") { type = NavType.StringType },
+                ),
+            ) { entry ->
+                val tid = entry.arguments?.getInt("tmdbId") ?: -1
+                val se = entry.arguments?.getInt("season") ?: 1
+                val ep = entry.arguments?.getInt("episode") ?: 1
+                val ti = entry.arguments?.getString("title") ?: ""
+                val yr = entry.arguments?.getString("year")?.takeIf { it != "none" }
+                val fo = entry.arguments?.getString("folder")?.takeIf { it != "none" && it.isNotBlank() }
+                EpisodeDetailScreen(
+                    tmdbId = tid,
+                    season = se,
+                    episode = ep,
+                    showTitle = ti,
+                    folder = fo,
+                    onBack = { nav.popBackStack() },
+                    onDownload = { nav.navigate("torrents/tv/${android.net.Uri.encode(ti)}/${yr ?: "none"}/$se/$ep") },
+                    onSubtitles = { fo?.let { nav.navigate("epsubtitles/${android.net.Uri.encode(it)}/$tid/$se/$ep") } },
                 )
             }
             composable(
@@ -247,7 +283,23 @@ fun AppRoot() {
                 ),
             ) { entry ->
                 val lf2 = entry.arguments?.getString("folder") ?: ""
+                val tid = entry.arguments?.getInt("tmdbId") ?: -1
                 LibraryShowDetail(
+                    folder = lf2,
+                    tmdbId = tid,
+                    onBack = { nav.popBackStack() },
+                    onOpenSeasons = { nav.navigate("libseasons/${android.net.Uri.encode(lf2)}/$tid") },
+                )
+            }
+            composable(
+                route = "libseasons/{folder}/{tmdbId}",
+                arguments = listOf(
+                    navArgument("folder") { type = NavType.StringType },
+                    navArgument("tmdbId") { type = NavType.IntType },
+                ),
+            ) { entry ->
+                val lf2 = entry.arguments?.getString("folder") ?: ""
+                SeasonListScreen(
                     folder = lf2,
                     tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
                     onBack = { nav.popBackStack() },
@@ -267,6 +319,23 @@ fun AppRoot() {
                     folder = entry.arguments?.getString("folder") ?: "",
                     tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
                     onBack = { nav.popBackStack() },
+                )
+            }
+            composable(
+                route = "epsubtitles/{folder}/{tmdbId}/{season}/{episode}",
+                arguments = listOf(
+                    navArgument("folder") { type = NavType.StringType },
+                    navArgument("tmdbId") { type = NavType.IntType },
+                    navArgument("season") { type = NavType.IntType },
+                    navArgument("episode") { type = NavType.IntType },
+                ),
+            ) { entry ->
+                SubtitleSearchScreen(
+                    folder = entry.arguments?.getString("folder") ?: "",
+                    tmdbId = entry.arguments?.getInt("tmdbId") ?: -1,
+                    onBack = { nav.popBackStack() },
+                    season = entry.arguments?.getInt("season"),
+                    episode = entry.arguments?.getInt("episode"),
                 )
             }
             composable(

@@ -1,0 +1,73 @@
+package com.app.torrent_app.ui.library
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.app.torrent_app.data.DiscoverRepository
+import com.app.torrent_app.data.SeasonSummary
+import com.app.torrent_app.data.SettingsStore
+import com.app.torrent_app.ui.common.SeasonRow
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SeasonListScreen(
+    folder: String?,
+    tmdbId: Int,
+    onBack: () -> Unit,
+    onOpenSeason: (season: Int, title: String, year: String?) -> Unit,
+) {
+    val context = LocalContext.current
+    val discover = remember { DiscoverRepository(SettingsStore(context.applicationContext)) }
+
+    var title by remember { mutableStateOf(folder ?: "") }
+    var year by remember { mutableStateOf<String?>(null) }
+    var seasons by remember { mutableStateOf(listOf<SeasonSummary>()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(tmdbId) {
+        loading = true; error = null
+        try {
+            if (tmdbId > 0) {
+                val d = discover.tv(tmdbId)
+                title = d.title ?: folder ?: ""
+                year = d.year
+                seasons = (d.seasons ?: emptyList()).filter { (it.season_number ?: 0) > 0 }
+            }
+        } catch (e: Exception) { error = e.message ?: "Failed to load" }
+        finally { loading = false }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
+            )
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when {
+                loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                error != null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text("Error: $error", color = MaterialTheme.colorScheme.error)
+                }
+                else -> LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+                    items(seasons) { sea ->
+                        val n = sea.season_number ?: 0
+                        SeasonRow(n, sea.name) { onOpenSeason(n, title, year) }
+                    }
+                }
+            }
+        }
+    }
+}

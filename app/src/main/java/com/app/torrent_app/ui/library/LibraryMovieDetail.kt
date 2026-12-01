@@ -1,17 +1,13 @@
 package com.app.torrent_app.ui.library
 
 import android.widget.Toast
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -24,6 +20,9 @@ import com.app.torrent_app.data.LibraryRepository
 import com.app.torrent_app.data.MovieDetail
 import com.app.torrent_app.data.SettingsStore
 import com.app.torrent_app.data.SubtitleRepository
+import com.app.torrent_app.ui.common.CastRow
+import com.app.torrent_app.ui.common.SubtitlesList
+import com.app.torrent_app.ui.common.rows
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -45,7 +44,6 @@ fun LibraryMovieDetail(
     val (parsedTitle, parsedYear) = remember(folder) { parseFolder(folder) }
     var detail by remember { mutableStateOf<MovieDetail?>(null) }
     var subs by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
-    var subsExpanded by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
 
@@ -64,9 +62,7 @@ fun LibraryMovieDetail(
         try {
             val vp = subRepo.movieVideo(folder)
             subs = if (vp != null) {
-                val ex = subRepo.existing(vp)
-                (ex.embedded ?: emptyList()).map { it.uppercase() to "Built-in" } +
-                        (ex.sidecar ?: emptyList()).map { it.uppercase() to "Downloaded" }
+                subRepo.existing(vp).rows()
             } else {
                 emptyList()
             }
@@ -98,36 +94,7 @@ fun LibraryMovieDetail(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(title, style = MaterialTheme.typography.headlineSmall)
                 year?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                subs?.let { list ->
-                    Column {
-                        Row(
-                            Modifier.clickable { subsExpanded = !subsExpanded }.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("Subtitles (${list.size})", style = MaterialTheme.typography.titleSmall)
-                            Icon(
-                                if (subsExpanded) Icons.Filled.KeyboardArrowDown else Icons.Filled.KeyboardArrowRight,
-                                contentDescription = null,
-                            )
-                        }
-                        if (subsExpanded) {
-                            if (list.isEmpty()) {
-                                Text("None", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            } else {
-                                Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                                    Text("Language", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text("Source", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                list.forEach { (lang, src) ->
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-                                        Text(lang, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                        Text(src, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+                subs?.let { SubtitlesList(it) }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(onClick = onAddSubtitle) { Text("Add subtitle") }
@@ -140,6 +107,7 @@ fun LibraryMovieDetail(
 
                 detail?.director?.let { Text("Director: $it", style = MaterialTheme.typography.bodyMedium) }
                 detail?.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                detail?.cast?.takeIf { it.isNotEmpty() }?.let { CastRow(it) }
             }
         }
     }
@@ -175,7 +143,7 @@ fun LibraryMovieDetail(
     }
 }
 
-private fun parseFolder(folder: String): Pair<String, String?> {
+internal fun parseFolder(folder: String): Pair<String, String?> {
     val m = Regex("^(.*?)\\((\\d{4})\\)").find(folder)
     return if (m != null) m.groupValues[1].trim() to m.groupValues[2] else folder to null
 }

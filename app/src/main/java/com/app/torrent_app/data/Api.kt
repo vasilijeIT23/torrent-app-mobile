@@ -88,6 +88,22 @@ data class SeasonDetail(
     val episodes: List<Episode>?,
 )
 
+data class EpisodeDetail(
+    val id: Int?,
+    val show_id: Int?,
+    val season_number: Int?,
+    val episode_number: Int?,
+    val title: String?,
+    val overview: String?,
+    val air_date: String?,
+    val runtime: Int?,
+    val rating: Double?,
+    val still: String?,
+    val director: String?,
+    val cast: List<CastMember>?,
+    val guest_stars: List<CastMember>?,
+)
+
 
 data class TorrentResult(
     val title: String?,
@@ -211,6 +227,9 @@ interface BackendApi {
     @GET("discover/tv/{id}/season/{n}")
     suspend fun season(@Path("id") id: Int, @Path("n") n: Int): SeasonDetail
 
+    @GET("discover/tv/{id}/season/{n}/episode/{e}")
+    suspend fun episode(@Path("id") id: Int, @Path("n") n: Int, @Path("e") e: Int): EpisodeDetail
+
     @GET("torrents/search")
     suspend fun torrentsSearch(
         @Query("title") title: String,
@@ -239,13 +258,22 @@ interface BackendApi {
     @GET("library/movie/video")
     suspend fun libraryMovieVideo(@Query("folder") folder: String): MovieVideo
 
+    @GET("library/show/episode/video")
+    suspend fun libraryEpisodeVideo(
+        @Query("folder") folder: String,
+        @Query("season") season: Int,
+        @Query("episode") episode: Int,
+    ): MovieVideo
+
     @GET("subtitles/search")
     suspend fun subtitlesSearch(
         @Query("q") q: String?,
         @Query("lang") lang: String?,
         @Query("tmdb_id") tmdbId: Int?,
+        @Query("parent_tmdb_id") parentTmdbId: Int?,
         @Query("season") season: Int?,
         @Query("episode") episode: Int?,
+        @Query("video_path") videoPath: String?,
     ): List<SubtitleResult>
 
     @GET("subtitles/existing")

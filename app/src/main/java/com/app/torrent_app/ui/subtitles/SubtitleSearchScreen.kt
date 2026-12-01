@@ -24,12 +24,19 @@ private val LANGS = listOf("en", "sr", "hr", "bs", "es", "fr", "de", "it", "ru",
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SubtitleSearchScreen(folder: String, tmdbId: Int, onBack: () -> Unit) {
+fun SubtitleSearchScreen(
+    folder: String,
+    tmdbId: Int,
+    onBack: () -> Unit,
+    season: Int? = null,   // season + episode set -> subtitles for that episode of the show in `folder`
+    episode: Int? = null,
+) {
     val context = LocalContext.current
     val repo = remember { SubtitleRepository(SettingsStore(context.applicationContext)) }
     val scope = rememberCoroutineScope()
 
     var videoPath by remember { mutableStateOf<String?>(null) }
+    var pathChecked by remember { mutableStateOf(false) }   // search waits for it so exact (hash) matches are included
     var lang by remember { mutableStateOf("en") }
     var langMenu by remember { mutableStateOf(false) }
     var have by remember { mutableStateOf(setOf<String>()) }
@@ -40,9 +47,10 @@ fun SubtitleSearchScreen(folder: String, tmdbId: Int, onBack: () -> Unit) {
     var downloadingId by remember { mutableStateOf<Long?>(null) }
 
     // resolve the video path + existing languages once
-    LaunchedEffect(folder) {
+    LaunchedEffect(folder, season, episode) {
         try {
-            videoPath = repo.movieVideo(folder)
+            videoPath = if (season != null && episode != null) repo.episodeVideo(folder, season, episode)
+            else repo.movieVideo(folder)
             videoPath?.let {
                 val ex = repo.existing(it)
                 have = (ex.languages ?: emptyList()).toSet()
@@ -50,6 +58,8 @@ fun SubtitleSearchScreen(folder: String, tmdbId: Int, onBack: () -> Unit) {
             }
         } catch (e: Exception) {
             error = e.message
+        } finally {
+            pathChecked = true
         }
     }
 
@@ -58,7 +68,7 @@ fun SubtitleSearchScreen(folder: String, tmdbId: Int, onBack: () -> Unit) {
             loading = true
             error = null
             try {
-                results = repo.search(if (tmdbId > 0) tmdbId else null, lang)
+                results = repo.search(if (tmdbId > 0) tmdbId else null, lang, season, episode, videoPath)
             } catch (e: Exception) {
                 error = e.message ?: "Search failed"
                 results = emptyList()
@@ -71,7 +81,7 @@ fun SubtitleSearchScreen(folder: String, tmdbId: Int, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Subtitles") },
+                title = { Text(if (season != null && episode != null) "Subtitles · S%02dE%02d".format(season, episode) else "Subtitles") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back") } },
             )
         },
@@ -90,7 +100,7 @@ fun SubtitleSearchScreen(folder: String, tmdbId: Int, onBack: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { runSearch() }) { Text("Search") }
+                Button(onClick = { runSearch() }, enabled = pathChecked) { Text("Search") }
             }
             if (videoPath == null && error == null) {
                 Spacer(Modifier.height(8.dp)); Text("Locating video file…", style = MaterialTheme.typography.labelMedium)

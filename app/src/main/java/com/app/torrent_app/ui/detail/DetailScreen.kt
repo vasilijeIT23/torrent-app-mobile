@@ -1,25 +1,16 @@
 package com.app.torrent_app.ui.detail
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,18 +31,18 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
-import com.app.torrent_app.data.CastMember
 import com.app.torrent_app.data.DiscoverRepository
 import com.app.torrent_app.data.MovieDetail
-import com.app.torrent_app.data.SeasonSummary
 import com.app.torrent_app.data.SettingsStore
 import com.app.torrent_app.data.TvDetail
+import com.app.torrent_app.ui.common.Backdrop
+import com.app.torrent_app.ui.common.CastRow
+import com.app.torrent_app.ui.common.SeasonRow
+import com.app.torrent_app.ui.common.metaLine
+import com.app.torrent_app.ui.common.tvMetaLine
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -161,108 +152,9 @@ private fun TvContent(t: TvDetail, onOpenSeason: (Int, Int, String?, String?) ->
             if (!t.seasons.isNullOrEmpty()) {
                 Text("Seasons", style = MaterialTheme.typography.titleMedium)
                 t.seasons!!.forEach { se ->
-                    SeasonRow(se) { onOpenSeason(t.id, se.season_number ?: 0, t.title, t.year) }
+                    SeasonRow(se.season_number ?: 0, se.name) { onOpenSeason(t.id, se.season_number ?: 0, t.title, t.year) }
                 }
             }
         }
     }
-}
-
-@Composable
-private fun Backdrop(url: String?) {
-    AsyncImage(
-        model = url,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-    )
-}
-
-@Composable
-private fun CastRow(cast: List<CastMember>) {
-    Text("Cast", style = MaterialTheme.typography.titleMedium)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        items(cast) { c ->
-            Column(Modifier.width(90.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (c.photo != null) {
-                    AsyncImage(
-                        model = c.photo,
-                        contentDescription = c.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(72.dp).clip(CircleShape),
-                    )
-                } else {
-                    Box(
-                        Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            (c.name ?: "?").trim().split(" ").mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString(""),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    c.name ?: "", style = MaterialTheme.typography.labelSmall,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                c.character?.let {
-                    Text(
-                        it, style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SeasonRow(s: SeasonSummary, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(vertical = 8.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        AsyncImage(
-            model = s.poster,
-            contentDescription = s.name,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.width(72.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)),
-        )
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(s.name ?: "Season ${s.season_number}", style = MaterialTheme.typography.bodyLarge)
-            Text(
-                listOfNotNull(s.air_date?.take(4), "${s.episode_count ?: 0} episodes").joinToString("  ·  "),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            s.overview?.takeIf { it.isNotBlank() }?.let {
-                Spacer(Modifier.height(2.dp))
-                Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-            }
-        }
-        Icon(Icons.Filled.KeyboardArrowRight, contentDescription = null)
-    }
-}
-
-private fun metaLine(year: String?, runtime: Int?, rating: Double?): String {
-    val parts = mutableListOf<String>()
-    year?.let { parts.add(it) }
-    runtime?.let { if (it > 0) parts.add("$it min") }
-    rating?.let { if (it > 0) parts.add("\u2605 %.1f".format(it)) }
-    return parts.joinToString("  ·  ")
-}
-
-private fun tvMetaLine(t: TvDetail): String {
-    val parts = mutableListOf<String>()
-    t.year?.let { parts.add(it) }
-    t.number_of_seasons?.let { parts.add(if (it == 1) "1 season" else "$it seasons") }
-    t.rating?.let { if (it > 0) parts.add("\u2605 %.1f".format(it)) }
-    return parts.joinToString("  ·  ")
 }
