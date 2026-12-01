@@ -29,7 +29,7 @@ data class SearchItem(
     val rating: Double?,
 )
 
-data class CastMember(val name: String?, val character: String?)
+data class CastMember(val name: String?, val character: String?, val photo: String?)
 
 data class MovieDetail(
     val id: Int,

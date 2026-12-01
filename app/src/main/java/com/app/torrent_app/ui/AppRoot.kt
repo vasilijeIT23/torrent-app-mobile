@@ -68,18 +68,22 @@ private val tabs = listOf(Tab.Discover, Tab.Watchlist, Tab.Library, Tab.Download
 fun AppRoot() {
     val nav = rememberNavController()
     val ctx = androidx.compose.ui.platform.LocalContext.current
+    val currentRoute = nav.currentBackStackEntryAsState().value?.destination?.route
+    val topLevel = currentRoute in tabs.map { it.route }
     val wlScope = rememberCoroutineScope()
     val wlRepo = remember { WatchlistRepository(SettingsStore(ctx.applicationContext)) }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("SKINI ME") },
-                actions = {
-                    IconButton(onClick = { nav.navigate("settings") }) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
-                    }
-                },
-            )
+            if (topLevel) {
+                TopAppBar(
+                    title = { Text("SKINIME") },
+                    actions = {
+                        IconButton(onClick = { nav.navigate("settings") }) {
+                            Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                        }
+                    },
+                )
+            }
         },
         bottomBar = {
             NavigationBar {
